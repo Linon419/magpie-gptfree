@@ -100,6 +100,7 @@ export const GPTFreeGuiPlugin = async (ctx, options) => {
       autoRefresh = startAutoRefresh({
         intervalMs: (settings.intervalMinutes || 60) * 60 * 1000,
         leadMs: (settings.leadHours || 48) * 60 * 60 * 1000,
+        initialDelayMs: 2 * 60 * 1000,
         getProxy: async () => (await readAutoRefreshSettings().catch(() => ({}))).proxy || "",
         onRenewed: () => coalescedSync(),
         log: (level, message) => ctx?.client?.app?.log?.({

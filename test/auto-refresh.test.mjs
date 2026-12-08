@@ -262,3 +262,30 @@ test("auto refresh settings round-trip the proxy and stay enabled by default", a
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("auto refresh respects initialDelayMs before the first scan", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  let reads = 0;
+  const handle = startAutoRefresh({
+    immediate: true,
+    initialDelayMs: 120_000,
+    intervalMs: 60 * 60 * 1000,
+    read: async () => { reads++; return []; },
+    renew: async () => { throw new Error("unexpected renew"); },
+  });
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    mock.timers.tick(60_000);
+    await flush();
+    assert.equal(reads, 0);
+
+    mock.timers.tick(60_000);
+    await flush();
+    assert.equal(reads, 1);
+  } finally {
+    handle.stop();
+    mock.timers.reset();
+  }
+});

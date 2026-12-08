@@ -18,7 +18,8 @@ import {
   parseWebToolCalls,
   runWebTextWorker,
 } from "../lib/chatgpt-web-text.mjs";
-import { closeImageWorkerPool, runWebImageWorker } from "../lib/chatgpt-web-image.mjs";
+import { IMAGE_WORKER, closeImageWorkerPool, runWebImageWorker } from "../lib/chatgpt-web-image.mjs";
+import { createPythonDaemonPool } from "../lib/python-daemon-pool.mjs";
 import { accountSlotTag, createPoolConnector } from "../lib/pool-connection.mjs";
 import {
   createInMemoryStatsStore,
@@ -585,5 +586,35 @@ test("GUI exposes Codex vs Web channel overview, 80% softCapPercent setting, abn
   } finally {
     await service.close();
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("Python daemon pool defaults to maxWorkers=1, queues concurrent calls, and reaps idle workers", async () => {
+  const pool = createPythonDaemonPool({ idleMs: 120 });
+  try {
+    const [r1, r2] = await Promise.all([
+      pool.execute("python3", IMAGE_WORKER, { action: "invalid_probe" }, { timeout: 15_000 }),
+      pool.execute("python3", IMAGE_WORKER, { action: "check_image_quota", access_token: "" }, { timeout: 15_000 }),
+    ]);
+    assert.equal(r1.ok, false);
+    assert.equal(r1.error_code, "invalid_request");
+    assert.equal(r2.ok, false);
+    assert.equal(r2.http_status, 401);
+    assert.equal(pool.size(), 1);
+    assert.equal(pool.idleCount(), 1);
+
+    await new Promise((resolve) => setTimeout(resolve, 240));
+    assert.equal(pool.size(), 0);
+    assert.equal(pool.idleCount(), 0);
+
+    // reapIdle() immediately releases an idle worker without waiting for idleMs.
+    await pool.execute("python3", IMAGE_WORKER, { action: "invalid_probe" }, { timeout: 15_000 });
+    assert.equal(pool.size(), 1);
+    assert.equal(pool.idleCount(), 1);
+    assert.equal(pool.reapIdle(), 1);
+    assert.equal(pool.size(), 0);
+    assert.equal(pool.idleCount(), 0);
+  } finally {
+    pool.closeAll();
   }
 });

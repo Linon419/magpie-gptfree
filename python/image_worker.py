@@ -2279,7 +2279,7 @@ def handle_payload(data: Any, *, session: Any = None) -> Dict[str, Any]:
 class WorkerSessionPool:
     """Bounded LRU cache of warm curl_cffi Sessions keyed by (token_hash, proxy)."""
 
-    def __init__(self, *, max_entries: int = 32, ttl_secs: float = 600.0) -> None:
+    def __init__(self, *, max_entries: int = 4, ttl_secs: float = 300.0) -> None:
         self.max_entries = max(1, int(max_entries))
         self.ttl_secs = max(10.0, float(ttl_secs))
         self._entries: Dict[str, tuple[Any, float]] = {}

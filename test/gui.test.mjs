@@ -43,6 +43,7 @@ test("Magpie GUI manifest points to a real page, provider menu action and a loop
   assert.equal(pkg.magpie.page.titles.zh, "GPT号池");
   assert.equal(pkg.magpie.page.file, "gui/entry.html");
   assert.equal(pkg.magpie.page.service.port, GUI_PORT);
+  assert.equal(pkg.magpie.page.keepAlive, false);
   assert.equal(pkg.magpie.actions[0].id, "batch-import");
   assert.equal(pkg.magpie.actions[0].menu, "provider");
   assert.equal(pkg.magpie.actions[0].titles.zh, "打开 GPT号池");

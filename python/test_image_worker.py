@@ -602,6 +602,27 @@ class ImageWorkerUnitTests(unittest.TestCase):
         finally:
             pool.close_all()
 
+    def test_worker_session_pool_uses_bounded_defaults(self) -> None:
+        closed: list[str] = []
+
+        class StubSession:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def close(self) -> None:
+                closed.append(self.name)
+
+        pool = image_worker.WorkerSessionPool()
+        try:
+            self.assertEqual(pool.max_entries, 4)
+            self.assertEqual(pool.ttl_secs, 300.0)
+            for idx in range(5):
+                pool.acquire(f"tok-{idx}", "", session_factory=lambda _p, n=f"s{idx}": StubSession(n))
+            self.assertEqual(closed, ["s0"])
+        finally:
+            pool.close_all()
+        self.assertEqual(len(closed), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

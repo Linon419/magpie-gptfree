@@ -27,7 +27,7 @@ test("settings defaults are valid and cover every rotation strategy", () => {
   const defaults = createDefaultSettings();
   assert.ok(ROTATION_STRATEGIES.includes(defaults.rotation.strategy));
   assert.equal(defaults.sweep.enabled, true);
-  assert.ok(defaults.sweep.intervalMinutes > 0);
+  assert.equal(defaults.sweep.intervalMinutes, 120);
   // Round-tripping the defaults must not change them.
   assert.deepEqual(normalizeSettings(defaults), defaults);
   assert.deepEqual(normalizeSettings(undefined), defaults);
@@ -462,6 +462,34 @@ test("startQuotaSweep runNow tracks running state, clears previous timer, and ho
   assert.equal(controller.isRunning(), false);
   assert.equal(result.aborted, true);
   assert.ok(cleared >= 1);
+});
+
+test("startQuotaSweep defaults to a 120s initial delay and invokes onSweepComplete after runs", async () => {
+  const delays = [];
+  let completed = 0;
+  const controller = startQuotaSweep({
+    readSettings: async () => ({
+      rotation: {},
+      sweep: { enabled: true, intervalMinutes: 120, staleAfterMinutes: 120, pauseDuringImport: true },
+    }),
+    poolRead: async () => [{ email: "a@example.com" }],
+    probe: async () => ({ ok: true }),
+    record: async () => {},
+    onSweepComplete: () => { completed++; },
+    setTimer: (_fn, ms) => {
+      delays.push(ms);
+      return { id: Math.random(), unref() {} };
+    },
+    clearTimer: () => {},
+  });
+  try {
+    assert.deepEqual(delays, [120_000]);
+    const res = await controller.runNow();
+    assert.equal(res.checked, 1);
+    assert.equal(completed, 1);
+  } finally {
+    controller.stop();
+  }
 });
 
 // --- helpers -------------------------------------------------------------
